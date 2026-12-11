@@ -1,0 +1,128 @@
+---
+title: "Clearcote (optional plugin)"
+description: "Clearcote Labs' open-source anti-fingerprint Chromium, as a plugin you install and trust yourself."
+---
+
+import { Tabs, TabItem, Aside, Steps } from "@astrojs/starlight/components";
+
+[Clearcote](https://github.com/clearcotelabs/clearcote-browser) is Clearcote Labs' anti-fingerprint
+Chromium: the fingerprint changes are made in the browser's own code, and it's driven through
+Playwright. The browser and its SDK are open source (BSD-3-Clause). It isn't part of Frankensurf: it
+comes as a separate plugin, [`contrib/frankensurf-clearcote`](https://github.com/yail259/frankensurf/tree/main/contrib/frankensurf-clearcote),
+that you install and trust yourself.
+
+<Aside type="note" title="It brings its own browser">
+  The `clearcote` SDK downloads a Clearcote build from the project's GitHub releases the first time
+  it starts, and checks its SHA-256. Like any plugin it runs with your permissions, and it can see
+  every page it reads.
+</Aside>
+
+## Set up
+
+<Steps>
+
+1. Install the plugin. It installs the `clearcote` SDK, which brings Playwright to drive the
+   browser (no `playwright install` needed):
+
+   ```bash
+   pip install "frankensurf-clearcote @ git+https://github.com/yail259/frankensurf#subdirectory=contrib/frankensurf-clearcote"
+   ```
+
+2. Trust it. Until you do, Frankensurf loads it but never runs it:
+
+   ```bash
+   frankensurf plugins trust provider clearcote frankensurf-clearcote
+   frankensurf plugins            # clearcote should be under "loaded"
+   ```
+
+3. Read with it. The first read downloads Clearcote's browser and starts it; later reads in the
+   same session reuse it.
+
+</Steps>
+
+To stop using it: `frankensurf plugins untrust provider clearcote`, then `pip uninstall frankensurf-clearcote`.
+
+Clearcote ships Windows x64 and Linux x64 builds. On macOS its SDK runs the Clearcote Docker image
+instead, so Docker has to be running. A minimal Linux machine needs Chromium's system libraries
+([the list](https://github.com/clearcotelabs/clearcote-browser/tree/main/sdk/python#readme)).
+
+## Use it
+
+Once trusted, it joins automatic reads after the bundled tools, and Frankensurf learns from your
+reads which walls it gets past. To try it first on a site, name it:
+
+<Tabs syncKey="lang">
+<TabItem label="Python">
+
+```python
+page = await web.read("https://www.example.com/search?q=lamp", provider="clearcote")
+```
+
+</TabItem>
+<TabItem label="CLI">
+
+```bash
+frankensurf read "https://www.example.com/search?q=lamp" --provider clearcote
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```json
+{ "tool": "read", "arguments": { "url": "https://www.example.com/search?q=lamp", "provider": "clearcote" } }
+```
+
+</TabItem>
+</Tabs>
+
+Or put it early on the completeness ladder, so it's tried as soon as a cheap read comes back
+incomplete: `completeness_ladder=("jina_reader", "clearcote", "scrapling", ...)`.
+
+It opens a window by default. On Linux with no display it runs headless; set
+`FRANKENSURF_CLEARCOTE_HEADLESS=1` to force that, or `FRANKENSURF_CLEARCOTE_HEADED=1` to always show
+the window.
+
+Each session gets a browser identity Clearcote picks. To keep the same one from session to session,
+set `FRANKENSURF_CLEARCOTE_FINGERPRINT` to any seed you like: the same seed gives the same identity.
+
+## How it did
+
+One read per tool per site, same pass/fail check as every other benchmark, on 11 December 2026.
+The run was by the Clearcote maintainers, in a Linux container on a desktop PC's own connection, not
+on a data-centre machine, so compare the tools within this run and not with the ShardX page. Raw
+rows: [benchmarks/2026-12-11-clearcote](https://github.com/yail259/frankensurf/tree/main/benchmarks/2026-12-11-clearcote).
+
+**150 sites picked blind:**
+
+| Tool | Read right | Median |
+| --- | --- | --- |
+| Clearcote | 101/150 (67.3%) | 4.3 s |
+| Scrapling | 93/150 (62.0%) | 4.3 s |
+| Camoufox | 93/150 (62.0%) | 6.3 s |
+
+Site by site, Clearcote read 8 that Scrapling missed and Scrapling none that Clearcote missed;
+against Camoufox it was 13 to 5.
+
+**18 Akamai-protected sites:**
+
+| Tool | Read right | Median |
+| --- | --- | --- |
+| Frankensurf, free tools | 12/18 | 11.4 s |
+| Clearcote | 6/18 | 4.1 s |
+| Camoufox | 5/18 | 5.6 s |
+| Scrapling | 4/18 | 5.5 s |
+
+So across ordinary sites it read a little more than the bundled stealth browsers, and about as fast
+as the quickest of them. On Akamai it's level with them, and Frankensurf's own climb reads twice as
+many: Clearcote added no Akamai site Frankensurf missed.
+
+## Details
+
+| Property | Value |
+| --- | --- |
+| Provider ID | `clearcote` |
+| Package | `frankensurf-clearcote` (not on PyPI; install from the repository) |
+| Cost | Free |
+| Source | Plugin, SDK and browser open source |
+| Tested | Live in a Linux container (11 Dec 2026): benchmark above with the browser alone, three plain pages through the plugin; plugin tests with Clearcote faked |
+| Docs | [github.com/clearcotelabs/clearcote-browser](https://github.com/clearcotelabs/clearcote-browser) |

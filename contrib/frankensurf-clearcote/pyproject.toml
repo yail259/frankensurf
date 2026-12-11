@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "frankensurf-clearcote"
+version = "0.1.0"
+description = "Optional Frankensurf provider plugin for Clearcote, Clearcote Labs' open-source anti-fingerprint Chromium"
+readme = "README.md"
+requires-python = ">=3.12"
+# The clearcote SDK downloads the Clearcote browser from its GitHub releases the first time it
+# launches and checks its SHA-256. It brings Playwright to drive it; `playwright install` isn't needed.
+dependencies = ["frankensurf>=0.43", "clearcote>=0.73,<1"]
+
+# The entry point name is the plugin ID; it must match the manifest's ID.
+[project.entry-points."frankensurf.plugins.provider"]
+clearcote = "frankensurf_clearcote:ClearcoteBrowser"
+
+[tool.setuptools.packages.find]
+where = ["src"]

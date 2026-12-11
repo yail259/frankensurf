@@ -25,6 +25,10 @@ on:
         description: "Frankensurf's free router with and without ShardX as one of its tools (routers only)"
         type: boolean
         default: false
+      clearcote:
+        description: "Also read with Clearcote (open-source anti-fingerprint Chromium) alone"
+        type: boolean
+        default: false
       plugin_check:
         description: "Check the optional plugin end to end instead of benchmarking"
         type: boolean
@@ -59,6 +63,9 @@ jobs:
           if [ "${{ inputs.frankensurf }}" = "true" ] || [ "${{ inputs.shardx_router }}" = "true" ]; then
             /tmp/fs/bin/frankensurf install search | tail -5
           fi
+          if [ "${{ inputs.clearcote }}" = "true" ]; then
+            /tmp/fs/bin/pip install -q "clearcote>=0.73,<1"
+          fi
           if [ "${{ inputs.shardx_router }}" = "true" ]; then
             /tmp/fs/bin/pip install -q ./contrib/frankensurf-shardx
             /tmp/fs/bin/frankensurf plugins trust provider shardx frankensurf-shardx
@@ -78,10 +85,11 @@ jobs:
           SITE_SET: ${{ inputs.site_set || 'heldout7' }}
           WITH_FS: ${{ inputs.frankensurf && '--frankensurf' || '' }}
           WITH_ROUTER: ${{ inputs.shardx_router && '--shardx-router --routers-only' || '' }}
+          WITH_CLEARCOTE: ${{ inputs.clearcote && '--clearcote' || '' }}
         run: |
           mkdir -p out
           xvfb-run -a /tmp/fs/bin/python scripts/shardbench.py --out out/shardbench-rows.jsonl \
-            --set "$SITE_SET" $WITH_FS $WITH_ROUTER ${SAMPLE:+--sample "$SAMPLE"} | tee out/shardbench-log.txt
+            --set "$SITE_SET" $WITH_FS $WITH_ROUTER $WITH_CLEARCOTE ${SAMPLE:+--sample "$SAMPLE"} | tee out/shardbench-log.txt
       - name: summary
         if: ${{ always() && !inputs.plugin_check }}
         run: |
