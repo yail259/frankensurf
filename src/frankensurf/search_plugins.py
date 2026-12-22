@@ -893,6 +893,17 @@ class HostedSearchPlugin:
                               "snippet": snippet, "engines": [self.manifest.id],
                               "indexed_date": row.get("published_date") or row.get("publish_date"),
                               "published": _iso(row.get("published_date") or row.get("publish_date"))})
+        elif self.manifest.id == "keenable":
+            rows = structured.get("results") if isinstance(structured, dict) else None
+            if not isinstance(rows, list):
+                raise ValueError("Expected a results array")
+            for row in rows:
+                if not isinstance(row, dict) or not isinstance(row.get("url"), str):
+                    continue
+                pub = row.get("published_at") or row.get("published_date")
+                found.append({"url": row["url"], "title": row.get("title") or "",
+                              "snippet": row.get("snippet") or "", "engines": ["keenable"],
+                              "indexed_date": pub, "published": _iso(pub)})
         else:
             web = structured.get("web") if isinstance(structured, dict) else None
             rows = web.get("results") if isinstance(web, dict) else None
@@ -956,5 +967,6 @@ DEFAULT_SEARCHES.register(HostedSearchPlugin("firecrawl_search", "firecrawl_sear
 DEFAULT_SEARCHES.register(HostedSearchPlugin("serper", "serper_api", "serper_api_key"))
 DEFAULT_SEARCHES.register(HostedSearchPlugin("serpapi", "serpapi_api", "serpapi_api_key"))
 DEFAULT_SEARCHES.register(HostedSearchPlugin("google_cse", "google_cse_api", "google_cse_api_key", "google_cse_cx"))
+DEFAULT_SEARCHES.register(HostedSearchPlugin("keenable", "keenable_api", "keenable_api_key"))
 from .site_watch import SiteWatchPlugin
 DEFAULT_SEARCHES.register(SiteWatchPlugin())

@@ -1026,6 +1026,42 @@ class GoogleCseTransport(_SearchTransport):
         return result
 
 
+class KeenableTransport(_SearchTransport):
+    """Keenable Search API: 100,000 free requests/month with an API key, then $4 per 1,000."""
+    required_settings = ("keenable_api_key",)
+    ENDPOINT = "https://api.keenable.ai/v1/search"
+
+    @staticmethod
+    def _keenable_body(query, count, options):
+        body = {"query": query, "max_results": min(count, 20)}
+        if options.get("site"):
+            body["site"] = options["site"]
+        if options.get("exclude_domains"):
+            body["exclude_domains"] = options["exclude_domains"]
+        if options.get("recency"):
+            recency_map = {"day": "1d", "week": "7d", "month": "1mo", "year": "1y"}
+            if options["recency"] in recency_map:
+                body["published_after"] = recency_map[options["recency"]]
+        return body
+
+    def __init__(self):
+        self.manifest = _manifest("keenable_api", "1", paid=True, route_scope_required=True)
+
+    async def acquire(self, request, services):
+        query, count = self._query(request.url)
+        status, _, raw = await _call(
+            "POST", self.ENDPOINT, request.policy,
+            headers={"X-API-Key": self._required("keenable_api_key")},
+            json_body=self._keenable_body(query, count, self._options(request.url)))
+        error = _service_status(status, "Keenable")
+        if error:
+            raise error
+        result = _page(request.url, _decode(raw), "application/json", 200)
+        # Standard paid rate is $4 per 1,000 requests after the 100k/month free allowance.
+        result["cost_usd"] = _rate("keenable_cost_per_query", 0.004)
+        return result
+
+
 def _since(recency):
     from datetime import datetime, timedelta, timezone
     from .search import RECENCY
@@ -1039,7 +1075,8 @@ def search_url(transport, query, limit, options=None):
                 "tavily_api": TavilyTransport.ENDPOINT, "parallel_api": ParallelTransport.ENDPOINT,
                 "firecrawl_search_api": FirecrawlSearchTransport.ENDPOINT,
                 "serper_api": SerperTransport.ENDPOINT, "serpapi_api": SerpApiTransport.ENDPOINT,
-                "google_cse_api": GoogleCseTransport.ENDPOINT}[transport]
+                "google_cse_api": GoogleCseTransport.ENDPOINT,
+                "keenable_api": KeenableTransport.ENDPOINT}[transport]
     url = endpoint + "?q=" + quote(query, safe="") + "&count=" + str(limit)
     options = options or {}
     for key in ("site", "recency", "region", "category"):
@@ -1063,7 +1100,7 @@ HOSTED_PROVIDERS = (JinaReaderProvider, CloudflareBrowserRunProvider, FirecrawlP
                     ScrapflyProvider, BrightDataUnlockerProvider, ZyteProvider,
                     SkyvernProvider, ExaTransport, BraveTransport, TavilyTransport,
                     ParallelTransport, FirecrawlSearchTransport, SerperTransport, SerpApiTransport,
-                    GoogleCseTransport, InternetArchiveProvider)
+                    GoogleCseTransport, KeenableTransport, InternetArchiveProvider)
 
 
 def register(registry):
